@@ -32,7 +32,7 @@ function fallbackCover(book) {
 }
 
 function normalizeText(value) {
-  return (value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return (value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 async function loadBookCover(book, coverWrap) {
