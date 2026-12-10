@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f8e8ee" />
+  <meta name="description" content="Uma biblioteca pequena, feita com carinho. Bem-vinda ao Cantinho da Lara." />
+  <title>Cantinho da Lara ♡</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="hero">
+    <div class="tiny-flower" aria-hidden="true">✿</div>
+    <p class="eyebrow">um refúgio entre páginas</p>
+    <h1>Cantinho <span>da Lara</span></h1>
+    <p class="subtitle">Um lugar especial para histórias especiais.</p>
+    <div class="hero-rule"><span>♡</span></div>
+  </header>
+
+  <main class="library">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">sua estante particular</p>
+        <h2>Escolha uma história</h2>
+      </div>
+      <span class="book-count" id="book-count">11 livros <span>♡</span></span>
+    </div>
+
+    <div class="toolbar">
+      <label class="search-wrap" for="book-search">
+        <span aria-hidden="true">⌕</span>
+        <input id="book-search" type="search" placeholder="Procurar um livro..." autocomplete="off" />
+      </label>
+      <span class="soft-note">feito para ler sem pressa</span>
+    </div>
+
+    <section class="book-grid" id="book-grid" aria-label="Livros da biblioteca"></section>
+    <p class="empty-state" id="empty-state" hidden>Nenhum livro encontrado. Tente outro título. ♡</p>
+  </main>
+
+  <footer class="footer">
+    <span class="footer-flower">✿</span>
+    <p>que cada página te leve a um lugar bonito</p>
+    <small>feito por:Amor</small>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
