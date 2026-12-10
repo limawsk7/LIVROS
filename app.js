@@ -31,6 +31,65 @@ function fallbackCover(book) {
   return el;
 }
 
+function normalizeText(value) {
+  return (value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+async function loadBookCover(book, coverWrap) {
+  const title = normalizeText(book.title);
+  const author = normalizeText(book.author);
+
+  try {
+    const googleQuery = encodeURIComponent("intitle:" + book.title + " inauthor:" + book.author);
+    const googleResponse = await fetch("https://www.googleapis.com/books/v1/volumes?q=" + googleQuery + "&maxResults=10");
+    if (googleResponse.ok) {
+      const googleData = await googleResponse.json();
+      const matches = (googleData.items || []).filter(item => {
+        const info = item.volumeInfo || {};
+        const foundTitle = normalizeText(info.title);
+        const foundAuthors = normalizeText((info.authors || []).join(" "));
+        return foundTitle.includes(title) || title.includes(foundTitle) ?
+          (!foundAuthors || foundAuthors.includes(author.split(" ")[0])) : false;
+      });
+      const item = matches.find(entry => entry.volumeInfo && entry.volumeInfo.imageLinks);
+      const links = item && item.volumeInfo.imageLinks;
+      const googleImage = links && (links.thumbnail || links.smallThumbnail);
+      if (googleImage) {
+        setCoverImage(googleImage.replace("http://", "https://"), book, coverWrap);
+        return;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const openLibraryQuery = new URLSearchParams({ title: book.title, author: book.author, limit: "10" });
+    const openLibraryResponse = await fetch("https://openlibrary.org/search.json?" + openLibraryQuery.toString());
+    if (openLibraryResponse.ok) {
+      const openLibraryData = await openLibraryResponse.json();
+      const docs = openLibraryData.docs || [];
+      const match = docs.find(doc => {
+        const foundTitle = normalizeText(doc.title);
+        const foundAuthor = normalizeText((doc.author_name || []).join(" "));
+        return (foundTitle.includes(title) || title.includes(foundTitle)) && foundAuthor.includes(author.split(" ")[0]);
+      });
+      if (match && match.cover_i) {
+        setCoverImage("https://covers.openlibrary.org/b/id/" + match.cover_i + "-L.jpg", book, coverWrap);
+      }
+    }
+  } catch (_) {}
+}
+
+function setCoverImage(url, book, coverWrap) {
+  const img = document.createElement("img");
+  img.className = "cover";
+  img.alt = "Capa de " + book.title;
+  img.loading = "lazy";
+  img.referrerPolicy = "no-referrer";
+  img.src = url;
+  img.onerror = () => img.remove();
+  coverWrap.replaceChildren(img);
+}
+
 function render(list) {
   grid.replaceChildren();
   count.innerHTML = list.length + (list.length === 1 ? " livro " : " livros ") + "<span>♡</span>";
@@ -71,24 +130,8 @@ function render(list) {
     card.append(info);
     grid.append(card);
 
-    const coverQuery = encodeURIComponent(book.query);
-    fetch("https://www.googleapis.com/books/v1/volumes?q=" + coverQuery + "&maxResults=5")
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then(data => {
-        const items = data.items || [];
-        const item = items.find(entry => entry.volumeInfo && entry.volumeInfo.imageLinks);
-        const imageUrl = item && item.volumeInfo.imageLinks.thumbnail;
-        if (!imageUrl) return;
-        const img = document.createElement("img");
-        img.className = "cover";
-        img.alt = "Capa de " + book.title;
-        img.loading = "lazy";
-        img.referrerPolicy = "no-referrer";
-        img.src = imageUrl.replace("http://", "https://");
-        img.onerror = () => img.remove();
-        coverWrap.replaceChildren(img);
-      })
-      .catch(() => {});
+    loadBookCover(book, coverWrap);
+
   });
 }
 
