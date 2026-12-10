@@ -36,60 +36,81 @@ function normalizeText(value) {
 }
 
 async function loadBookCover(book, coverWrap) {
-  const title = normalizeText(book.title);
-  const author = normalizeText(book.author);
+  const wantedTitle = normalizeText(book.title);
+  const wantedAuthor = normalizeText(book.author);
+  const firstAuthor = wantedAuthor.split(" ")[0];
 
-  try {
-    const googleQuery = encodeURIComponent("intitle:" + book.title + " inauthor:" + book.author);
-    const googleResponse = await fetch("https://www.googleapis.com/books/v1/volumes?q=" + googleQuery + "&maxResults=10");
-    if (googleResponse.ok) {
-      const googleData = await googleResponse.json();
-      const matches = (googleData.items || []).filter(item => {
-        const info = item.volumeInfo || {};
-        const foundTitle = normalizeText(info.title);
-        const foundAuthors = normalizeText((info.authors || []).join(" "));
-        return foundTitle.includes(title) || title.includes(foundTitle) ?
-          (!foundAuthors || foundAuthors.includes(author.split(" ")[0])) : false;
+  function titleMatches(foundTitle) {
+    const a = wantedTitle.split(" ").filter(word => word.length > 2);
+    const b = normalizeText(foundTitle).split(" ");
+    const overlap = a.filter(word => b.includes(word)).length;
+    return overlap >= Math.min(2, a.length) || normalizeText(foundTitle).includes(wantedTitle);
+  }
+
+  function authorMatches(authors) {
+    const found = normalizeText((authors || []).join(" "));
+    return !found || found.includes(firstAuthor);
+  }
+
+  function showWhenLoaded(url) {
+    return new Promise(resolve => {
+      const img = document.createElement("img");
+      img.className = "cover";
+      img.alt = "Capa de " + book.title;
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.onload = () => {
+        coverWrap.replaceChildren(img);
+        resolve(true);
+      };
+      img.onerror = () => resolve(false);
+      img.src = url;
+    });
+  }
+
+  const googleQueries = [
+    book.title + " " + book.author,
+    book.title,
+    book.title.split(":")[0] + " " + book.author
+  ];
+
+  for (const query of googleQueries) {
+    try {
+      const params = new URLSearchParams({ q: query, maxResults: "20", printType: "books" });
+      const response = await fetch("https://www.googleapis.com/books/v1/volumes?" + params.toString());
+      if (!response.ok) continue;
+      const data = await response.json();
+      const items = (data.items || []).filter(item => item.volumeInfo && item.volumeInfo.imageLinks);
+      items.sort((a, b) => {
+        const ai = a.volumeInfo || {};
+        const bi = b.volumeInfo || {};
+        const score = info => (titleMatches(info.title) ? 4 : 0) + (authorMatches(info.authors) ? 3 : 0) + (info.language === "pt" ? 2 : 0);
+        return score(bi) - score(ai);
       });
-      const item = matches.find(entry => entry.volumeInfo && entry.volumeInfo.imageLinks);
-      const links = item && item.volumeInfo.imageLinks;
-      const googleImage = links && (links.thumbnail || links.smallThumbnail);
-      if (googleImage) {
-        setCoverImage(googleImage.replace("http://", "https://"), book, coverWrap);
-        return;
+      for (const item of items) {
+        const links = item.volumeInfo.imageLinks || {};
+        const image = links.large || links.medium || links.small || links.thumbnail || links.smallThumbnail;
+        if (image && await showWhenLoaded(image.replace(/^http:/, "https:"))) return;
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   try {
-    const openLibraryQuery = new URLSearchParams({ title: book.title, author: book.author, limit: "10" });
-    const openLibraryResponse = await fetch("https://openlibrary.org/search.json?" + openLibraryQuery.toString());
-    if (openLibraryResponse.ok) {
-      const openLibraryData = await openLibraryResponse.json();
-      const docs = openLibraryData.docs || [];
-      const match = docs.find(doc => {
-        const foundTitle = normalizeText(doc.title);
-        const foundAuthor = normalizeText((doc.author_name || []).join(" "));
-        return (foundTitle.includes(title) || title.includes(foundTitle)) && foundAuthor.includes(author.split(" ")[0]);
+    const params = new URLSearchParams({ title: book.title, author: book.author, limit: "20" });
+    const response = await fetch("https://openlibrary.org/search.json?" + params.toString());
+    if (response.ok) {
+      const data = await response.json();
+      const docs = (data.docs || []).filter(doc => doc.cover_i);
+      docs.sort((a, b) => {
+        const score = doc => (titleMatches(doc.title) ? 2 : 0) + (authorMatches(doc.author_name) ? 2 : 0);
+        return score(b) - score(a);
       });
-      if (match && match.cover_i) {
-        setCoverImage("https://covers.openlibrary.org/b/id/" + match.cover_i + "-L.jpg", book, coverWrap);
+      for (const doc of docs) {
+        if (await showWhenLoaded("https://covers.openlibrary.org/b/id/" + doc.cover_i + "-L.jpg")) return;
       }
     }
   } catch (_) {}
 }
-
-function setCoverImage(url, book, coverWrap) {
-  const img = document.createElement("img");
-  img.className = "cover";
-  img.alt = "Capa de " + book.title;
-  img.loading = "lazy";
-  img.referrerPolicy = "no-referrer";
-  img.src = url;
-  img.onerror = () => img.remove();
-  coverWrap.replaceChildren(img);
-}
-
 function render(list) {
   grid.replaceChildren();
   count.innerHTML = list.length + (list.length === 1 ? " livro " : " livros ") + "<span>♡</span>";
