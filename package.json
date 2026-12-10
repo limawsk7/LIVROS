@@ -1,0 +1,12 @@
+{
+  "name": "cantinho-da-lara",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Biblioteca virtual Cantinho da Lara",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
